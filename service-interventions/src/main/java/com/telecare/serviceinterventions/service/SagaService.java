@@ -72,6 +72,14 @@ public class SagaService {
                 e, e.intervention().avecStatut(ANNULEE.name()), e.motif()));
     }
 
+    // Aucune republication ici, sinon l'annulation s'auto-alimenterait
+    public void annulee(InterventionAnnuleeEvent e) {
+        Long id = e.intervention().id();
+        if (repository.annuler(id, ANNULEE, List.of(EN_ATTENTE_ASSISTANT, AFFECTEE)) == 0) {
+            ignorer(id, "annulee");
+        }
+    }
+
     private void ignorer(Long id, String fait) {
         log.info("Intervention {} : {} ignore (rejeu ou message tardif)", id, fait);
     }

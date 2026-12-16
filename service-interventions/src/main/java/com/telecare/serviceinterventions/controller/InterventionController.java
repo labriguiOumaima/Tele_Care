@@ -82,6 +82,11 @@ public class InterventionController {
         return ResponseEntity.ok(interventionMapper.toDto(interventionService.cloturer(id)));
     }
 
+    @PutMapping("/{id}/annulation")
+    public ResponseEntity<InterventionDto> annuler(@PathVariable Long id) {
+        return ResponseEntity.accepted().body(interventionMapper.toDto(interventionService.demanderAnnulation(id)));
+    }
+
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> supprimerIntervention(@PathVariable Long id) {
         interventionService.supprimerIntervention(id);

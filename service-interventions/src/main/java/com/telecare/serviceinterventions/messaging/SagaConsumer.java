@@ -57,4 +57,15 @@ public class SagaConsumer {
     public void assistantRefuse(com.telecare.contratevent.assistant.InterventionAssistantRefuseEvent event) {
         saga.assistantRefuse(event);
     }
+
+    @KafkaListener(topics = Topics.ANNULEE, properties = {
+            "value.deserializer=org.springframework.kafka.support.serializer.ErrorHandlingDeserializer",
+            "spring.deserializer.value.delegate.class=org.springframework.kafka.support.serializer.JsonDeserializer",
+            "spring.json.value.default.type=com.telecare.contratevent.intervention.InterventionAnnuleeEvent",
+            "spring.json.use.type.headers=false",
+            "spring.json.trusted.packages=com.telecare.contratevent.*"
+    })
+    public void annulee(com.telecare.contratevent.intervention.InterventionAnnuleeEvent event) {
+        saga.annulee(event);
+    }
 }

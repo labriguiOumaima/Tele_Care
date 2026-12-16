@@ -15,6 +15,7 @@ import com.telecare.serviceinterventions.messaging.SagaPublisher;
 import com.telecare.serviceinterventions.mapper.InterventionPayloadMapper;
 import com.telecare.contratevent.commun.Topics;
 import com.telecare.contratevent.intervention.InterventionCreeeEvent;
+import com.telecare.contratevent.intervention.InterventionAnnuleeEvent;
 import com.telecare.serviceinterventions.repository.InterventionRepository;
 import io.github.resilience4j.ratelimiter.RequestNotPermitted;
 import io.github.resilience4j.ratelimiter.annotation.RateLimiter;
@@ -184,6 +185,22 @@ public class InterventionService {
         apresCommit(() -> clotureEventPublisher.publierCloture(event));
 
         return enregistree;
+    }
+
+    /** Demande l'annulation d'une intervention confirmee : publie le fait, les consommateurs compensent. */
+    @Transactional
+    public Intervention demanderAnnulation(Long id) {
+        Intervention intervention = getInterventionById(id);
+        if (intervention.getStatut() != StatutIntervention.AFFECTEE) {
+            throw new TransitionInterditeException(
+                    "Seule une intervention AFFECTEE peut etre annulee (statut actuel : "
+                            + intervention.getStatut() + ")");
+        }
+        sagaPublisher.publierApresCommit(Topics.ANNULEE, id, InterventionAnnuleeEvent.demandee(
+                intervention.getIdempotencyKey(),
+                payloadMapper.toPayload(intervention).avecStatut(StatutIntervention.ANNULEE.name()),
+                "Annulation demandee"));
+        return intervention;
     }
 
     @Transactional
