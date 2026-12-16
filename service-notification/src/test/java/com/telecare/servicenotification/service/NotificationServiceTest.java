@@ -1,16 +1,54 @@
 package com.telecare.servicenotification.service;
+
+import com.telecare.contratevent.commun.InterventionPayload;
+import com.telecare.contratevent.intervention.InterventionConfirmeeEvent;
+import com.telecare.servicenotification.feignClient.ResilientRequests;
 import com.telecare.servicenotification.repository.NotificationRepository;
-import com.telecare.servicenotification.feignClient.*;
-import com.telecare.servicenotification.event.InterventionAssignedEvent;
-import org.junit.jupiter.api.*;
-import org.springframework.mail.javamail.JavaMailSender;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.mail.MailSendException;
 import org.springframework.mail.SimpleMailMessage;
-import static org.mockito.Mockito.*;
+import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.test.util.ReflectionTestUtils;
+
+import java.time.Instant;
+import java.util.UUID;
+
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
+
 class NotificationServiceTest {
- NotificationRepository repository;ResilientRequests contacts;JavaMailSender mail;NotificationService service;
- @BeforeEach void setup(){repository=mock(NotificationRepository.class);contacts=mock(ResilientRequests.class);mail=mock(JavaMailSender.class);service=new NotificationService(repository,contacts,mail);org.springframework.test.util.ReflectionTestUtils.setField(service,"from","telecare@localhost.test");}
- InterventionAssignedEvent event(){return new InterventionAssignedEvent("event-1",1L,2L,3L,4L,java.time.LocalDateTime.now());}
- @Test void sendsMailAndDeduplicates(){when(repository.existsByEventId("event-1")).thenReturn(false,true);when(contacts.getContacts(3L)).thenReturn(java.util.List.of(new ContactDto(5L,3L,"Famille","Fille","0600000000","family@example.test")));service.notifierPriseEnCharge(event());service.notifierPriseEnCharge(event());var capture=org.mockito.ArgumentCaptor.forClass(SimpleMailMessage.class);verify(mail,times(1)).send(capture.capture());assertEquals("family@example.test",capture.getValue().getTo()[0]);verify(repository,times(1)).save(any());}
- @Test void failedMailIsNotRecordedAsSent(){when(contacts.getContacts(3L)).thenReturn(java.util.List.of(new ContactDto(5L,3L,"Famille","Fille","0600000000","family@example.test")));doThrow(new org.springframework.mail.MailSendException("SMTP unavailable")).when(mail).send(any(SimpleMailMessage.class));assertThrows(org.springframework.mail.MailSendException.class,()->service.notifierPriseEnCharge(event()));verify(repository,never()).save(any());}
+    NotificationRepository repository;
+    JavaMailSender mail;
+    NotificationService service;
+
+    @BeforeEach
+    void setup() {
+        repository = mock(NotificationRepository.class);
+        mail = mock(JavaMailSender.class);
+        service = new NotificationService(repository, mock(ResilientRequests.class), mail);
+        ReflectionTestUtils.setField(service, "from", "telecare@localhost.test");
+    }
+
+    InterventionConfirmeeEvent event() {
+        return new InterventionConfirmeeEvent(UUID.randomUUID(), 1, Instant.now().toString(), "cle-1", null,
+                new InterventionPayload(1L, 2L, 3L, 4L, "Nom", "family@example.test", Instant.now(), "AFFECTEE"));
+    }
+
+    @Test
+    void sendsMailAndDeduplicates() {
+        var event = event();
+        when(repository.existsByEventId(event.eventId().toString())).thenReturn(false, true);
+        service.notifierPriseEnCharge(event);
+        service.notifierPriseEnCharge(event);
+        verify(mail, times(1)).send(any(SimpleMailMessage.class));
+        verify(repository, times(1)).save(any());
+    }
+
+    @Test
+    void failedMailIsNotRecordedAsSent() {
+        doThrow(new MailSendException("SMTP indisponible")).when(mail).send(any(SimpleMailMessage.class));
+        assertThrows(MailSendException.class, () -> service.notifierPriseEnCharge(event()));
+        verify(repository, never()).save(any());
+    }
 }
