@@ -28,7 +28,7 @@ L'assistant est libéré par annulation ou par clôture de l'intervention.
 - Après annulation, l'alerte reste PRISE_EN_CHARGE dans service-alertes (non compensé).
 
 ## Lancer
-1. **Supprimer les anciennes bases H2** (dossiers `data/` des services interventions et utilisateurs) : l'ancien schéma refuse les nouveaux statuts.
+1. **Supprimer les anciennes bases H2** (dossier `service-interventions/data/`, déjà absent du zip) : l’ancien schéma refuse les nouveaux statuts.
 2. `docker compose up -d` puis `powershell -ExecutionPolicy Bypass -File scripts\creer-topics.ps1`
 3. À la racine : `mvn clean install` (ou dans IntelliJ, recharger le `pom.xml` racine pour voir `contrat-event`).
 4. Démarrer config-server **en profil native sur le `config-repo` local** (sinon il lit la branche main de GitHub, sans la nouvelle config Kafka), puis eureka et les services.
