@@ -1,7 +1,6 @@
 package com.assistance.alertes;
 
 import com.assistance.alertes.dto.event.EmergencyResolvedEvent;
-import com.assistance.alertes.dto.event.InterventionAssignedEvent;
 import com.assistance.alertes.dto.request.AlertCreateDTO;
 import com.assistance.alertes.dto.response.AlertResponseDTO;
 import com.assistance.alertes.entity.AlertStatus;
@@ -51,15 +50,13 @@ class EventConsumerTest {
         AlertResponseDTO created = alertService.triggerAlert(createRequest);
         assertEquals(AlertStatus.DECLENCHEE, created.getStatut());
 
-        // 2. Simuler la consommation de l'événement Kafka 'intervention-assigned'
-        InterventionAssignedEvent assignedEvent = InterventionAssignedEvent.builder()
-                .alertId(created.getId())
-                .interventionId(501L)
-                .assistantId(12L)
-                .timestamp(LocalDateTime.now())
-                .build();
+        // 2. Simuler la consommation de l'événement Kafka 'intervention.confirmee'
+        var confirmee = new com.telecare.contratevent.intervention.InterventionConfirmeeEvent(
+                java.util.UUID.randomUUID(), 1, java.time.Instant.now().toString(), "cle-1", null,
+                new com.telecare.contratevent.commun.InterventionPayload(501L, created.getId(), 200L, 12L,
+                        "M. Robert Martin", "famille@example.test", java.time.Instant.now(), "AFFECTEE"));
 
-        AlertResponseDTO afterAssigned = alertEventConsumer.onInterventionAssigned(assignedEvent);
+        AlertResponseDTO afterAssigned = alertEventConsumer.onInterventionConfirmee(confirmee);
         assertEquals(AlertStatus.PRISE_EN_CHARGE, afterAssigned.getStatut());
 
         // Vérifier l'état en base

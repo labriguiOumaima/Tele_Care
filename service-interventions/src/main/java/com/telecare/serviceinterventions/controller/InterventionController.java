@@ -5,7 +5,6 @@ import com.telecare.serviceinterventions.dto.CompteRenduDto;
 import com.telecare.serviceinterventions.dto.InterventionCreationDto;
 import com.telecare.serviceinterventions.dto.InterventionDetailDto;
 import com.telecare.serviceinterventions.dto.InterventionDto;
-import com.telecare.serviceinterventions.dto.InterventionModificationDto;
 import com.telecare.serviceinterventions.entite.Intervention;
 import com.telecare.serviceinterventions.entite.StatutIntervention;
 import com.telecare.serviceinterventions.mapper.InterventionMapper;
@@ -49,20 +48,16 @@ public class InterventionController {
         return ResponseEntity.ok(interventionService.getInterventionDetail(id));
     }
 
+    // 202 : la demande est enregistree, pas encore confirmee (suivre avec GET /{id})
     @PostMapping("/new")
     public ResponseEntity<InterventionDto> creerIntervention(
-            @Valid @RequestBody InterventionCreationDto dto) {
-        Intervention intervention = interventionService.creerIntervention(interventionMapper.toEntity(dto));
-        return ResponseEntity.created(URI.create("/interventions/" + intervention.getId()))
+            @Valid @RequestBody InterventionCreationDto dto,
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey) {
+        Intervention intervention = interventionService.creerIntervention(
+                interventionMapper.toEntity(dto), idempotencyKey);
+        return ResponseEntity.accepted()
+                .location(URI.create("/interventions/" + intervention.getId()))
                 .body(interventionMapper.toDto(intervention));
-    }
-
-    @PutMapping("/{id}")
-    public ResponseEntity<InterventionDto> modifierIntervention(
-            @PathVariable Long id,
-            @Valid @RequestBody InterventionModificationDto dto) {
-        return ResponseEntity.ok(interventionMapper.toDto(
-                interventionService.modifierIntervention(id, dto.assistantId())));
     }
 
     // Le corps est facultatif : sans heure, le service prend l'heure actuelle

@@ -3,7 +3,6 @@ package com.telecare.serviceinterventions.service;
 import com.telecare.serviceinterventions.dto.InterventionDetailDto;
 import com.telecare.serviceinterventions.entite.Intervention;
 import com.telecare.serviceinterventions.entite.StatutIntervention;
-import com.telecare.serviceinterventions.event.InterventionAssignedEvent;
 import com.telecare.serviceinterventions.event.EmergencyResolvedEvent;
 import com.telecare.serviceinterventions.exception.InterventionExistanteException;
 import com.telecare.serviceinterventions.exception.RessourceIntrouvableException;
@@ -11,8 +10,11 @@ import com.telecare.serviceinterventions.exception.TransitionInterditeException;
 import com.telecare.serviceinterventions.feignClient.AlerteDto;
 import com.telecare.serviceinterventions.feignClient.ProtocolDto;
 import com.telecare.serviceinterventions.feignClient.ResilientRequests;
-import com.telecare.serviceinterventions.feignClient.UtilisateurDto; // NOUVEAU
-import com.telecare.serviceinterventions.messaging.InterventionEventPublisher;
+import com.telecare.serviceinterventions.messaging.ClotureEventPublisher;
+import com.telecare.serviceinterventions.messaging.SagaPublisher;
+import com.telecare.serviceinterventions.mapper.InterventionPayloadMapper;
+import com.telecare.contratevent.commun.Topics;
+import com.telecare.contratevent.intervention.InterventionCreeeEvent;
 import com.telecare.serviceinterventions.repository.InterventionRepository;
 import io.github.resilience4j.ratelimiter.RequestNotPermitted;
 import io.github.resilience4j.ratelimiter.annotation.RateLimiter;
@@ -30,14 +32,20 @@ public class InterventionService {
 
     private final InterventionRepository interventionRepository;
     private final ResilientRequests resilientRequests;
-    private final InterventionEventPublisher eventPublisher;
+    private final ClotureEventPublisher clotureEventPublisher;
+    private final SagaPublisher sagaPublisher;
+    private final InterventionPayloadMapper payloadMapper;
 
     public InterventionService(InterventionRepository interventionRepository,
                                ResilientRequests resilientRequests,
-                               InterventionEventPublisher eventPublisher) {
+                               ClotureEventPublisher clotureEventPublisher,
+                               SagaPublisher sagaPublisher,
+                               InterventionPayloadMapper payloadMapper) {
         this.interventionRepository = interventionRepository;
         this.resilientRequests = resilientRequests;
-        this.eventPublisher = eventPublisher;
+        this.clotureEventPublisher = clotureEventPublisher;
+        this.sagaPublisher = sagaPublisher;
+        this.payloadMapper = payloadMapper;
     }
 
     public List<Intervention> getAllInterventions(StatutIntervention statut) {
@@ -99,50 +107,30 @@ public class InterventionService {
                 null);  // niveauPriorite
     }
 
+    /** Enregistre et publie : aucun appel Feign, la confirmation arrive par evenements. */
     @Transactional
-    public Intervention creerIntervention(Intervention intervention) {
-        // 1. Idempotence : l'alertId sert de cle. Verification AVANT tout appel externe.
-        if (interventionRepository.existsByAlertId(intervention.getAlertId())) {
+    public Intervention creerIntervention(Intervention intervention, String idempotencyKey) {
+        String cle = (idempotencyKey == null || idempotencyKey.isBlank())
+                ? UUID.randomUUID().toString() : idempotencyKey;
+        var existante = interventionRepository.findByIdempotencyKey(cle);
+        if (existante.isPresent()) {
+            if (!existante.get().getAlertId().equals(intervention.getAlertId())) {
+                throw new TransitionInterditeException("Idempotency-Key deja utilisee pour une autre alerte");
+            }
+            return existante.get();
+        }
+        if (interventionRepository.existsByAlerteActive(intervention.getAlertId())) {
             throw new InterventionExistanteException(intervention.getAlertId());
         }
-
-        // 2. L'alerte doit exister chez service-alertes (404 si introuvable, 503 si injoignable)
-        AlerteDto alerte = resilientRequests.getAlerteByIdStrict(intervention.getAlertId());
-
-        // 3. L'alerte doit etre DECLENCHEE
-        if (!"DECLENCHEE".equals(alerte.statut())) {
-            throw new TransitionInterditeException(
-                    "L'alerte " + alerte.id() + " n'est pas DECLENCHEE (statut actuel : " + alerte.statut() + ")");
-        }
-
-        // 4. Le protocole du type de l'alerte doit exister (404 si introuvable, 503 si injoignable)
-        ProtocolDto protocole = resilientRequests.getProtocolByTypeStrict(alerte.type());
-
-        // 5. Le protocole doit correspondre au type de l'alerte
-        if (protocole.type() == null || !protocole.type().equalsIgnoreCase(alerte.type())) {
-            throw new TransitionInterditeException(
-                    "Le protocole " + protocole.id() + " ne correspond pas au type d'alerte " + alerte.type());
-        }
-
-        // 5 bis. L'assistant doit etre actif et avoir le role ASSISTANT (V4)   // NOUVEAU
-        verifierAssistant(intervention.getAssistantId());                        // NOUVEAU
-
-        // 6. Tout est valide : creation
         intervention.setId(null);
-        intervention.setBeneficiaryId(alerte.beneficiaryId());
-        intervention.setStatut(StatutIntervention.AFFECTEE);
+        intervention.setIdempotencyKey(cle);
+        intervention.setAlerteActive(intervention.getAlertId());
+        intervention.setDateDemande(java.time.Instant.now());
+        intervention.setStatut(StatutIntervention.EN_ATTENTE_BENEFICIAIRE);
         Intervention enregistree = interventionRepository.save(intervention);
 
-        // 7. Publication de intervention-assigned APRES le commit en base
-        InterventionAssignedEvent event = new InterventionAssignedEvent(
-                UUID.randomUUID().toString(),
-                enregistree.getId(),
-                enregistree.getAlertId(),
-                enregistree.getBeneficiaryId(),
-                enregistree.getAssistantId(),
-                LocalDateTime.now());
-        apresCommit(() -> eventPublisher.publierAffectation(event));
-
+        sagaPublisher.publierApresCommit(Topics.CREEE, enregistree.getId(),
+                InterventionCreeeEvent.creer(cle, payloadMapper.toPayload(enregistree)));
         return enregistree;
     }
 
@@ -193,45 +181,20 @@ public class InterventionService {
                 enregistree.getBeneficiaryId(),
                 enregistree.getCompteRendu(),
                 LocalDateTime.now());
-        apresCommit(() -> eventPublisher.publierCloture(event));
+        apresCommit(() -> clotureEventPublisher.publierCloture(event));
 
         return enregistree;
     }
 
     @Transactional
-    public Intervention modifierIntervention(Long id, Long assistantId) {
-        Intervention intervention = getInterventionById(id);
-        if (intervention.getStatut() == StatutIntervention.CLOTUREE) {
-            throw new TransitionInterditeException("Une intervention CLOTUREE ne peut plus etre modifiee");
-        }
-        verifierAssistant(assistantId); // NOUVEAU
-        intervention.setAssistantId(assistantId);
-        return interventionRepository.save(intervention);
-    }
-
-    @Transactional
     public void supprimerIntervention(Long id) {
         Intervention intervention = getInterventionById(id);
-        if (intervention.getStatut() == StatutIntervention.CLOTUREE) {
-            throw new TransitionInterditeException("Une intervention CLOTUREE ne peut pas etre supprimee");
+        if (intervention.getStatut() != StatutIntervention.ANNULEE) {
+            throw new TransitionInterditeException(
+                    "Seule une intervention ANNULEE peut etre supprimee (statut actuel : "
+                            + intervention.getStatut() + ")");
         }
         interventionRepository.delete(intervention);
-    }
-
-    // NOUVEAU : l'assistant doit exister, etre actif et avoir le role ASSISTANT
-    private void verifierAssistant(Long assistantId) {
-        // 404 si introuvable, 503 si service-utilisateurs injoignable
-        UtilisateurDto assistant = resilientRequests.getUtilisateurByIdStrict(assistantId);
-
-        if (!Boolean.TRUE.equals(assistant.actif())) {
-            throw new TransitionInterditeException(
-                    "L'assistant " + assistantId + " n'est pas actif");
-        }
-        if (!"ASSISTANT".equalsIgnoreCase(assistant.role())) {
-            throw new TransitionInterditeException(
-                    "L'utilisateur " + assistantId + " n'a pas le role ASSISTANT (role actuel : "
-                            + assistant.role() + ")");
-        }
     }
 
     // Execute l'action seulement si la transaction est validee (commit)

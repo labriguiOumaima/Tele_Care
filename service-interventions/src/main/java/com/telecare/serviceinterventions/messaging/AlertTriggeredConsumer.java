@@ -5,7 +5,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.telecare.serviceinterventions.entite.Intervention;
 import com.telecare.serviceinterventions.event.AlertTriggeredEvent;
 import com.telecare.serviceinterventions.exception.InterventionExistanteException;
-import com.telecare.serviceinterventions.service.AssistantAstreinteService;
 import com.telecare.serviceinterventions.service.InterventionService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -21,14 +20,10 @@ public class AlertTriggeredConsumer {
 
     private final ObjectMapper objectMapper;
     private final InterventionService interventionService;
-    private final AssistantAstreinteService assistantService;
 
-    public AlertTriggeredConsumer(ObjectMapper objectMapper,
-                                  InterventionService interventionService,
-                                  AssistantAstreinteService assistantService) {
+    public AlertTriggeredConsumer(ObjectMapper objectMapper, InterventionService interventionService) {
         this.objectMapper = objectMapper;
         this.interventionService = interventionService;
-        this.assistantService = assistantService;
     }
 
     @KafkaListener(topics = TOPIC_ALERT_TRIGGERED)
@@ -42,22 +37,21 @@ public class AlertTriggeredConsumer {
             return;
         }
 
-        // 2. Seul alertId est indispensable
-        if (event.alertId() == null) {
-            log.error("Message alert-triggered sans alertId, ignore : {}", message);
+        // 2. Une saga a besoin de l'alerte et du beneficiaire
+        if (event.alertId() == null || event.beneficiaryId() == null) {
+            log.error("Message alert-triggered incomplet, ignore : {}", message);
             return;
         }
 
-        // 3. Creer l'intervention avec un assistant de la liste fictive
+        // 3. Demande d'intervention : l'assistant sera choisi par service-utilisateurs
         Intervention intervention = new Intervention();
         intervention.setAlertId(event.alertId());
-        intervention.setAssistantId(assistantService.prochainAssistant());
+        intervention.setBeneficiaryId(event.beneficiaryId());
 
         try {
-            interventionService.creerIntervention(intervention);
-            log.info("Intervention creee pour l'alerte {}", event.alertId());
+            interventionService.creerIntervention(intervention, "alert-" + event.alertId());
+            log.info("Intervention demandee pour l'alerte {}", event.alertId());
         } catch (InterventionExistanteException ex) {
-            // Idempotence : message deja traite, on ne cree rien de plus
             log.info("Alerte {} deja traitee, message ignore", event.alertId());
         }
     }

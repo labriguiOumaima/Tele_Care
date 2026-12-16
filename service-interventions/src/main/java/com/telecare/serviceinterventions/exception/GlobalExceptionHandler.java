@@ -3,7 +3,6 @@ package com.telecare.serviceinterventions.exception;
 import feign.FeignException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -24,11 +23,6 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(FeignException.NotFound.class)
     public ResponseEntity<String> notFound(FeignException.NotFound ex) {
         return ResponseEntity.status(404).body("Ressource externe introuvable");
-    }
-
-    @ExceptionHandler(ServiceExterneIndisponibleException.class)
-    public ResponseEntity<String> handleServiceExterneIndisponible(ServiceExterneIndisponibleException ex) {
-        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(ex.getMessage());
     }
 
     @ExceptionHandler(FeignException.class)
