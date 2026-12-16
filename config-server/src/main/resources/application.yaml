@@ -4,11 +4,14 @@ server:
 spring:
   application:
     name: config-server
+  # Par defaut : le config-repo LOCAL (celui du V8). Pour lire GitHub : SPRING_PROFILES_ACTIVE=git
+  profiles:
+    default: native
   cloud:
     config:
       server:
         native:
-          search-locations: "${CONFIG_REPO:file:../config-repo/}"
+          search-locations: "${CONFIG_REPO:file:./config-repo/,file:../config-repo/}"
         git:
           uri: https://github.com/labriguiOumaima/Tele_Care.git
           default-label: main

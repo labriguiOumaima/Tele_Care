@@ -31,13 +31,16 @@ L'assistant est libéré par annulation ou par clôture de l'intervention.
 1. **Supprimer les anciennes bases H2** (dossier `service-interventions/data/`, déjà absent du zip) : l’ancien schéma refuse les nouveaux statuts.
 2. `docker compose up -d` puis `powershell -ExecutionPolicy Bypass -File scripts\creer-topics.ps1`
 3. À la racine : `mvn clean install` (ou dans IntelliJ, recharger le `pom.xml` racine pour voir `contrat-event`).
-4. Démarrer config-server **en profil native sur le `config-repo` local** (sinon il lit la branche main de GitHub, sans la nouvelle config Kafka), puis eureka et les services.
-5. `powershell -ExecutionPolicy Bypass -File scripts\tests-saga.ps1`
+4. Démarrer config-server (il lit maintenant le `config-repo` local par défaut), puis eureka et les services.
+5. `powershell -ExecutionPolicy Bypass -File scripts\tests-saga.ps1` (ajouter `-PerteKafka` pour T4). Sortie enregistrée dans `reports/preuves-v8.log`.
 
-## Tests à la main (preuves)
-- **T1 rejeu** : dans Kafka UI (localhost:8090), copier un message de `intervention.beneficiaire.valide` et le republier. Attendu : toujours une seule ligne dans `reservation_assistant`, statut inchangé.
+## Preuves complémentaires
+- **T1 rejeu** (fait par le script) : montrer en plus, dans la console H2 ou le log de service-utilisateurs, qu'il n'y a qu'une ligne dans `reservation_assistant`.
 - **T3 reprise** : arrêter service-notification, demander une intervention (AFFECTEE), redémarrer : l'e-mail part.
 - **T4 perte** : `docker compose stop kafka`, puis POST. Attendu : 202, log ERROR « Evenement perdu », intervention bloquée en EN_ATTENTE_BENEFICIAIRE (corrigé par l'outbox du V8.1).
+
+## Limite connue
+Après un refus « assistant indisponible », rien n'est écrit (règle du TP). Rejouer à la main ce même `beneficiaire.valide` une fois l'assistant libre le réserverait pour une intervention déjà ANNULEE.
 
 ## Anciens fichiers devenus obsolètes
 `scripts/telecare.py`, `Verifier-TeleCare.ps1`, les collections Postman et le dossier `reports/` décrivent
