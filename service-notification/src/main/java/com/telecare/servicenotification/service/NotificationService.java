@@ -3,7 +3,7 @@ package com.telecare.servicenotification.service;
 import com.telecare.servicenotification.entite.Notification;
 import com.telecare.servicenotification.entite.TypeNotification;
 import com.telecare.servicenotification.event.EmergencyResolvedEvent;
-import com.telecare.servicenotification.event.InterventionAssignedEvent;
+import com.telecare.contratevent.intervention.InterventionConfirmeeEvent;
 import com.telecare.servicenotification.exception.RessourceIntrouvableException;
 import com.telecare.servicenotification.feignClient.ContactDto;
 import com.telecare.servicenotification.feignClient.ResilientRequests;
@@ -22,11 +22,15 @@ public class NotificationService {
 
     private final NotificationRepository notificationRepository;
     private final ResilientRequests resilientRequests;
+    private final org.springframework.mail.javamail.JavaMailSender mailSender;
+    @org.springframework.beans.factory.annotation.Value("${app.mail.from:telecare@localhost.test}")
+    private String from;
 
     public NotificationService(NotificationRepository notificationRepository,
-                               ResilientRequests resilientRequests) {
+                               ResilientRequests resilientRequests, org.springframework.mail.javamail.JavaMailSender mailSender) {
         this.notificationRepository = notificationRepository;
         this.resilientRequests = resilientRequests;
+        this.mailSender = mailSender;
     }
 
     // --- Consultation ---
@@ -42,12 +46,39 @@ public class NotificationService {
                 .orElseThrow(() -> new RessourceIntrouvableException("Notification introuvable : " + id));
     }
 
-    // --- Evenement intervention-assigned : l'alerte est prise en charge ---
-    public void notifierPriseEnCharge(InterventionAssignedEvent event) {
-        String message = "L'alerte " + event.alertId() + " est prise en charge : l'assistant "
-                + event.assistantId() + " est en route.";
-        traiter(event.eventId(), TypeNotification.PRISE_EN_CHARGE,
-                event.alertId(), event.interventionId(), event.beneficiaryId(), message);
+    // --- Evenement intervention.confirmee : l'e-mail est deja dans le message, aucun appel Feign ---
+    public synchronized void notifierPriseEnCharge(InterventionConfirmeeEvent event) {
+        var intervention = event.intervention();
+        String eventId = event.eventId().toString();
+        if (notificationRepository.existsByEventId(eventId)) {
+            log.info("Evenement {} deja traite, message ignore", eventId);
+            return;
+        }
+        if (intervention.emailContact() == null || intervention.emailContact().isBlank()) {
+            log.warn("Intervention {} confirmee sans e-mail de contact", intervention.id());
+            return;
+        }
+        String message = "L'alerte " + intervention.alertId() + " est prise en charge : l'assistant "
+                + intervention.assistantId() + " est en route aupres de " + intervention.nomBeneficiaire() + ".";
+
+        org.springframework.mail.SimpleMailMessage mail = new org.springframework.mail.SimpleMailMessage();
+        mail.setFrom(from);
+        mail.setTo(intervention.emailContact());
+        mail.setSubject("Tele-Care : PRISE_EN_CHARGE / alerte " + intervention.alertId());
+        mail.setText(message);
+        mailSender.send(mail);
+
+        Notification notification = new Notification();
+        notification.setEventId(eventId);
+        notification.setType(TypeNotification.PRISE_EN_CHARGE);
+        notification.setAlertId(intervention.alertId());
+        notification.setInterventionId(intervention.id());
+        notification.setBeneficiaryId(intervention.beneficiaryId());
+        notification.setContactEmail(intervention.emailContact());
+        notification.setMessage(message);
+        notification.setDateEnvoi(LocalDateTime.now());
+        notificationRepository.save(notification);
+        log.info("NOTIFICATION PRISE_EN_CHARGE envoyee a {}", intervention.emailContact());
     }
 
     // --- Evenement emergency-resolved : l'urgence est cloturee ---
@@ -58,7 +89,7 @@ public class NotificationService {
                 event.alertId(), event.interventionId(), event.beneficiaryId(), message);
     }
 
-    private void traiter(String eventId, TypeNotification type, Long alertId,
+    private synchronized void traiter(String eventId, TypeNotification type, Long alertId,
                          Long interventionId, Long beneficiaryId, String message) {
         if (eventId == null || beneficiaryId == null) {
             log.error("Evenement {} ignore : eventId ou beneficiaryId manquant (alertId {})", type, alertId);
@@ -79,9 +110,16 @@ public class NotificationService {
             return;
         }
         // Un contact n'a pas d'indicateur "de confiance" : on prend le premier
-        ContactDto contact = contacts.get(0);
+        ContactDto contact = contacts.stream().filter(c -> c.email() != null && !c.email().isBlank()).findFirst()
+            .orElseThrow(() -> new IllegalStateException("Aucun contact avec email pour le beneficiaire " + beneficiaryId));
+        org.springframework.mail.SimpleMailMessage mail = new org.springframework.mail.SimpleMailMessage();
+        mail.setFrom(from);
+        mail.setTo(contact.email());
+        mail.setSubject("Tele-Care : " + type + " / alerte " + alertId);
+        mail.setText(message);
+        mailSender.send(mail);
 
-        // 3. Envoi (simule : trace dans les logs et en base) puis enregistrement
+        // 3. Envoi SMTP puis enregistrement apres confirmation du serveur SMTP
         Notification notification = new Notification();
         notification.setEventId(eventId);
         notification.setType(type);
@@ -90,6 +128,7 @@ public class NotificationService {
         notification.setBeneficiaryId(beneficiaryId);
         notification.setContactNom(contact.nom());
         notification.setContactTelephone(contact.telephone());
+        notification.setContactEmail(contact.email());
         notification.setMessage(message);
         notification.setDateEnvoi(LocalDateTime.now());
         notificationRepository.save(notification);

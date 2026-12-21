@@ -8,6 +8,7 @@ public record EmergencyResolvedEvent(
         Long alertId,
         Long beneficiaryId,
         String compteRendu,
+        @com.fasterxml.jackson.annotation.JsonFormat(shape = com.fasterxml.jackson.annotation.JsonFormat.Shape.STRING)
         LocalDateTime dateCloture
 ) {
 }
