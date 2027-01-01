@@ -66,6 +66,13 @@ public class ProjectionConsumer {
             "spring.json.trusted.packages=com.telecare.contratevent.*"
     })
     public void annulee(com.telecare.contratevent.intervention.InterventionAnnuleeEvent event) {
-        projection.projeter(event.intervention(), ANNULEE, event.motif());
+        projection.projeter(event.intervention(), ANNULEE, event.motif(), true);
     }
+    @KafkaListener(groupId="interventions-projection", topics="intervention.suivi", properties={
+            "value.deserializer=org.springframework.kafka.support.serializer.ErrorHandlingDeserializer",
+            "spring.deserializer.value.delegate.class=org.springframework.kafka.support.serializer.JsonDeserializer",
+            "spring.json.value.default.type=com.telecare.contratevent.intervention.InterventionSuiviEvent",
+            "spring.json.use.type.headers=false",
+            "spring.json.trusted.packages=com.telecare.contratevent.*"})
+    public void suivi(com.telecare.contratevent.intervention.InterventionSuiviEvent event){projection.suivi(event);}
 }

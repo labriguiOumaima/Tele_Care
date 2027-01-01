@@ -41,6 +41,21 @@ public class InterventionVue {
         this.statut=cible;
         if(motif!=null) this.motif=motif;
     }
+    public void completerInformations(InterventionPayload p) {
+        if (alertId==null) alertId=p.alertId();
+        if (beneficiaryId==null) beneficiaryId=p.beneficiaryId();
+        if (assistantId==null) assistantId=p.assistantId();
+        if (dateDemande==null) dateDemande=p.dateDemande();
+        if (nomBeneficiaire==null) nomBeneficiaire=p.nomBeneficiaire();
+        if (emailContact==null) emailContact=p.emailContact();
+        if (nomAssistant==null) nomAssistant=p.nomAssistant();
+        if (emailAssistant==null) emailAssistant=p.emailAssistant();
+    }
+    public void suivi(InterventionPayload payload, StatutIntervention cible, Instant date, LocalDateTime arrivee, String rendu, boolean suppression) {
+        if (supprimee || (dernierSuivi!=null && date.isBefore(dernierSuivi))) return;
+        appliquer(payload,cible,null);
+        this.heureArrivee=arrivee;this.compteRendu=rendu;this.supprimee=suppression;this.dernierSuivi=date;
+    }
     public InterventionDto toDto() {return new InterventionDto(id,alertId,beneficiaryId,assistantId,heureArrivee,compteRendu,statut);}
     public Long getId(){return id;}
     public Long getAlertId(){return alertId;}

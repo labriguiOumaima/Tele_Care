@@ -40,6 +40,9 @@ public class KafkaConfig {
     @Bean
     public NewTopic alerteActualiseeTopic() {return TopicBuilder.name("alerte.actualisee").partitions(3).replicas(1).build();}
 
+    @Bean
+    public NewTopic interventionSuiviTopic() {return TopicBuilder.name("intervention.suivi").partitions(3).replicas(1).build();}
+
     /** 3 tentatives (1 + 2 reessais) espacees d'1 s, puis log ERROR et message suivant. */
     @Bean
     public DefaultErrorHandler kafkaErrorHandler() {

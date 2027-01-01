@@ -87,7 +87,9 @@ public class InterventionService {
         }
         intervention.setHeureArrivee(heureArrivee != null ? heureArrivee : LocalDateTime.now());
         intervention.setStatut(StatutIntervention.SUR_PLACE);
-        return interventionRepository.save(intervention);
+        Intervention resultat=interventionRepository.save(intervention);
+        publierSuivi(resultat,false);
+        return resultat;
     }
 
     @Transactional
@@ -99,7 +101,9 @@ public class InterventionService {
                             + intervention.getStatut() + ")");
         }
         intervention.setCompteRendu(compteRendu);
-        return interventionRepository.save(intervention);
+        Intervention resultat=interventionRepository.save(intervention);
+        publierSuivi(resultat,false);
+        return resultat;
     }
 
     @Transactional
@@ -125,6 +129,7 @@ public class InterventionService {
                 enregistree.getCompteRendu(),
                 LocalDateTime.now());
         clotureEventPublisher.publierCloture(event);
+        publierSuivi(enregistree,false);
 
         return enregistree;
     }
@@ -153,7 +158,13 @@ public class InterventionService {
                     "Seule une intervention ANNULEE peut etre supprimee (statut actuel : "
                             + intervention.getStatut() + ")");
         }
+        publierSuivi(intervention,true);
         interventionRepository.delete(intervention);
     }
 
+
+    private void publierSuivi(Intervention i, boolean supprimee) {
+        sagaPublisher.publierApresCommit("intervention.suivi",i.getId(),
+                com.telecare.contratevent.intervention.InterventionSuiviEvent.creer(i.getIdempotencyKey(),payloadMapper.toPayload(i),i.getHeureArrivee(),i.getCompteRendu(),supprimee));
+    }
 }
