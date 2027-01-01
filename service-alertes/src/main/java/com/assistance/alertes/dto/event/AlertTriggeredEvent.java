@@ -15,6 +15,16 @@ public class AlertTriggeredEvent {
     @com.fasterxml.jackson.annotation.JsonFormat(shape = com.fasterxml.jackson.annotation.JsonFormat.Shape.STRING)
     private LocalDateTime timestamp;
 
+    private String statut;
+    private String protocoleEtapes;
+    private Integer protocoleNiveauPriorite;
+    public String getStatut(){return statut;}
+    public void setStatut(String statut){this.statut=statut;}
+    public String getProtocoleEtapes(){return protocoleEtapes;}
+    public void setProtocoleEtapes(String valeur){this.protocoleEtapes=valeur;}
+    public Integer getProtocoleNiveauPriorite(){return protocoleNiveauPriorite;}
+    public void setProtocoleNiveauPriorite(Integer valeur){this.protocoleNiveauPriorite=valeur;}
+
     public AlertTriggeredEvent() {
     }
 

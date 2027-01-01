@@ -62,12 +62,19 @@ public class ReservationService {
             String motif = p.assistantId() == null ? "Aucun assistant disponible"
                     : "Assistant " + p.assistantId() + " indisponible ou invalide";
             publisher.publierApresCommit(Topics.ASSISTANT_REFUSE, p.id(),
-                    InterventionAssistantRefuseEvent.depuis(event, p, motif));
+                    InterventionAssistantRefuseEvent.depuis(event, enrichirAssistant(p, p.assistantId()), motif));
             return;
         }
         reservations.save(new ReservationAssistant(p.id(), assistantId));
         publisher.publierApresCommit(Topics.ASSISTANT_RESERVE, p.id(),
-                InterventionAssistantReserveEvent.depuis(event, p.avecAssistant(assistantId)));
+                InterventionAssistantReserveEvent.depuis(event, enrichirAssistant(p, assistantId)));
+    }
+
+    private InterventionPayload enrichirAssistant(InterventionPayload p, Long assistantId) {
+        if (assistantId==null) return p;
+        return utilisateurs.findById(assistantId)
+                .map(u->p.avecAssistant(assistantId,u.getNom(),u.getEmail()))
+                .orElseGet(()->p.avecAssistant(assistantId));
     }
 
     /** Liberation idempotente : seule une reservation ACQUISE rend l'assistant disponible. */

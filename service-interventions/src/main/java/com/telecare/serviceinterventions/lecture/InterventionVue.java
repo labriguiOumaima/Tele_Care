@@ -36,6 +36,8 @@ public class InterventionVue {
         if (p.dateDemande()!=null) this.dateDemande=p.dateDemande();
         if (p.nomBeneficiaire()!=null) this.nomBeneficiaire=p.nomBeneficiaire();
         if (p.emailContact()!=null) this.emailContact=p.emailContact();
+        if (p.nomAssistant()!=null) this.nomAssistant=p.nomAssistant();
+        if (p.emailAssistant()!=null) this.emailAssistant=p.emailAssistant();
         this.statut=cible;
         if(motif!=null) this.motif=motif;
     }
