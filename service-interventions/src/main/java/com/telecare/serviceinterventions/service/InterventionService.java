@@ -1,15 +1,11 @@
 package com.telecare.serviceinterventions.service;
 
-import com.telecare.serviceinterventions.dto.InterventionDetailDto;
 import com.telecare.serviceinterventions.entite.Intervention;
 import com.telecare.serviceinterventions.entite.StatutIntervention;
 import com.telecare.serviceinterventions.event.EmergencyResolvedEvent;
 import com.telecare.serviceinterventions.exception.InterventionExistanteException;
 import com.telecare.serviceinterventions.exception.RessourceIntrouvableException;
 import com.telecare.serviceinterventions.exception.TransitionInterditeException;
-import com.telecare.serviceinterventions.feignClient.AlerteDto;
-import com.telecare.serviceinterventions.feignClient.ProtocolDto;
-import com.telecare.serviceinterventions.feignClient.ResilientRequests;
 import com.telecare.serviceinterventions.messaging.ClotureEventPublisher;
 import com.telecare.serviceinterventions.messaging.SagaPublisher;
 import com.telecare.serviceinterventions.mapper.InterventionPayloadMapper;
@@ -17,12 +13,8 @@ import com.telecare.contratevent.commun.Topics;
 import com.telecare.contratevent.intervention.InterventionCreeeEvent;
 import com.telecare.contratevent.intervention.InterventionAnnuleeEvent;
 import com.telecare.serviceinterventions.repository.InterventionRepository;
-import io.github.resilience4j.ratelimiter.RequestNotPermitted;
-import io.github.resilience4j.ratelimiter.annotation.RateLimiter;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import com.telecare.serviceinterventions.lecture.*;
 import java.time.LocalDateTime;
@@ -34,18 +26,15 @@ public class InterventionService {
 
     private final InterventionRepository interventionRepository;
     private final InterventionVueRepository vues;
-    private final ResilientRequests resilientRequests;
     private final ClotureEventPublisher clotureEventPublisher;
     private final SagaPublisher sagaPublisher;
     private final InterventionPayloadMapper payloadMapper;
 
     public InterventionService(InterventionRepository interventionRepository,
-                               ResilientRequests resilientRequests,
                                ClotureEventPublisher clotureEventPublisher,
                                SagaPublisher sagaPublisher,
                                InterventionPayloadMapper payloadMapper, InterventionVueRepository vues) {
         this.interventionRepository = interventionRepository;
-        this.resilientRequests = resilientRequests;
         this.clotureEventPublisher = clotureEventPublisher;
         this.sagaPublisher = sagaPublisher;
         this.payloadMapper = payloadMapper;
