@@ -24,6 +24,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+import com.telecare.serviceinterventions.lecture.*;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
@@ -32,6 +33,7 @@ import java.util.UUID;
 public class InterventionService {
 
     private final InterventionRepository interventionRepository;
+    private final InterventionVueRepository vues;
     private final ResilientRequests resilientRequests;
     private final ClotureEventPublisher clotureEventPublisher;
     private final SagaPublisher sagaPublisher;
@@ -41,12 +43,13 @@ public class InterventionService {
                                ResilientRequests resilientRequests,
                                ClotureEventPublisher clotureEventPublisher,
                                SagaPublisher sagaPublisher,
-                               InterventionPayloadMapper payloadMapper) {
+                               InterventionPayloadMapper payloadMapper, InterventionVueRepository vues) {
         this.interventionRepository = interventionRepository;
         this.resilientRequests = resilientRequests;
         this.clotureEventPublisher = clotureEventPublisher;
         this.sagaPublisher = sagaPublisher;
         this.payloadMapper = payloadMapper;
+        this.vues = vues;
     }
 
     public List<Intervention> getAllInterventions(StatutIntervention statut) {
@@ -130,6 +133,9 @@ public class InterventionService {
         intervention.setStatut(StatutIntervention.EN_ATTENTE_BENEFICIAIRE);
         Intervention enregistree = interventionRepository.save(intervention);
 
+        InterventionVue vue = new InterventionVue(enregistree.getId());
+        vue.appliquer(payloadMapper.toPayload(enregistree), StatutIntervention.EN_ATTENTE_BENEFICIAIRE, null);
+        vues.save(vue);
         sagaPublisher.publierApresCommit(Topics.CREEE, enregistree.getId(),
                 InterventionCreeeEvent.creer(cle, payloadMapper.toPayload(enregistree)));
         return enregistree;
