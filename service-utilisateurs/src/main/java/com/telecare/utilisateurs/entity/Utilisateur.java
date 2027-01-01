@@ -33,4 +33,7 @@ public class Utilisateur {
 
     @Column(nullable = false)
     private boolean actif;
+
+    // Disponibilite de l'assistant (le "stock" de la saga). null = disponible (anciennes lignes)
+    private Boolean disponible;
 }

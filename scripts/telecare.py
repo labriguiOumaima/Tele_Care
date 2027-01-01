@@ -187,14 +187,14 @@ def scenarios(with_faults=True):
         api(8082,'/api/alerts','POST',dict(body,gravite='CRITIQUE'),key('alert'),expected=409)
         def intervention():
             return next((i for i in api(8083,'/interventions') if i['alertId']==a['id']),None)
-        i=eventually(intervention,90);context['intervention']=i['id']
+        i=eventually(lambda: (v if (v:=intervention()) and v["statut"]=="AFFECTEE" else None),90);context['intervention']=i['id']
         assert i['assistantId']==context['assistant'] or api(8084,f'/api/utilisateurs/{i["assistantId"]}')['role']=='ASSISTANT'
         eventually(lambda:api(8082,f'/api/alerts/{a["id"]}')['statut']=='PRISE_EN_CHARGE',60)
         enriched=api(8082,f'/api/alerts/{a["id"]}/enriched');assert enriched['beneficiary']['id']==context['beneficiary'];assert enriched['emergencyContacts'][0]['id']==context['contact']
-        detail=api(8083,f'/interventions/{i["id"]}/detail');assert detail['alerteType']==context['type']
+        detail=eventually(lambda: (v if (v:=api(8083,f'/interventions/{i["id"]}/detail')).get("alerteType")==context["type"] else None),60)
         # Same alert can never produce two interventions.
-        api(8083,'/interventions/new','POST',{'alertId':a['id'],'assistantId':context['assistant']},key('duplicate-intervention'),expected=409)
-        api(8083,f'/interventions/{i["id"]}','PUT',{'assistantId':99999999},expected=404)
+        api(8083,'/interventions/new','POST',{'alertId':a['id'],'beneficiaryId':context['beneficiary'],'assistantId':context['assistant']},key('duplicate-intervention'),expected=409)
+        api(8083,f'/interventions/{i["id"]}','PUT',{'assistantId':99999999},expected=405)
         api(8083,f'/interventions/{i["id"]}/cloture','PUT',expected=409)
         api(8083,f'/interventions/{i["id"]}/arrivee','PUT')
         api(8083,f'/interventions/{i["id"]}/compte-rendu','PUT',{'compteRendu':'Intervention terminee pour le test '+run})
@@ -223,12 +223,14 @@ def scenarios(with_faults=True):
     def broker_replay():
         rows=context['notifications'];a=context['alert'];i=context['intervention']
         row=next(n for n in rows if n['type']=='PRISE_EN_CHARGE')
-        event={'eventId':row['eventId'],'alertId':a,'interventionId':i,'beneficiaryId':context['beneficiary'],'assistantId':context['assistant']}
+        # Rejouer une enveloppe V8 (meme UUID) plutot que l'ancien format V5.
+        event={'eventId':row['eventId'],'eventVersion':1,'occurredAt':time.strftime('%Y-%m-%dT%H:%M:%SZ',time.gmtime()),'correlationId':key('alert'),'causationId':None,
+               'intervention':{'id':i,'alertId':a,'beneficiaryId':context['beneficiary'],'assistantId':context['assistant'],'statut':'AFFECTEE','emailContact':run+'@example.test','nomBeneficiaire':'Test'}}
         kafka_home=os.environ.get('TELECARE_KAFKA_HOME')
         if kafka_home:
-            cmd=['sh',str(pathlib.Path(kafka_home)/'bin/kafka-console-producer.sh'),'--bootstrap-server','localhost:9092','--topic','intervention-assigned']
+            cmd=['sh',str(pathlib.Path(kafka_home)/'bin/kafka-console-producer.sh'),'--bootstrap-server','localhost:9092','--topic','intervention.confirmee']
         else:
-            cmd=['docker','compose','-p','telecare-validation','exec','-T','kafka','/opt/kafka/bin/kafka-console-producer.sh','--bootstrap-server','localhost:9092','--topic','intervention-assigned']
+            cmd=['docker','compose','-p','telecare-validation','exec','-T','kafka','/opt/kafka/bin/kafka-console-producer.sh','--bootstrap-server','localhost:9092','--topic','intervention.confirmee']
         subprocess.run(cmd,input=(json.dumps(event)+'\n').encode(),cwd=ROOT,stdout=subprocess.PIPE,stderr=subprocess.PIPE,check=True,timeout=45)
         time.sleep(3)
         assert api(8082,f'/api/alerts/{a}')['statut']=='RESOLUE'
@@ -255,6 +257,18 @@ def scenarios(with_faults=True):
             finally:start_module('service-beneficiaires')
             eventually(lambda:api(8082,f'/api/alerts/{context["alert"]}/enriched')['beneficiary']['id']==context['beneficiary'],90)
         check('V6 - panne beneficiaires, 503, appels bornes et reprise apres redemarrage',outage)
+        def lecture_autonome():
+            path=f'/interventions/{context["intervention"]}/detail'
+            avant=eventually(lambda: (v if (v:=api(8083,path))['statut']=='CLOTUREE' and v['alerteStatut']=='RESOLUE' and v['nomAssistant'] else None),90)
+            modules=['service-beneficiaires','service-utilisateurs','service-alertes']
+            for m in modules:stop_module(m)
+            try:
+                assert api(8083,path)==avant
+                assert api(8083,f'/interventions/{context["intervention"]}')['statut']=='CLOTUREE'
+                assert any(i['id']==context['intervention'] for i in api(8083,'/interventions'))
+            finally:
+                for m in modules:start_module(m)
+        check('V8.2 - trois GET autonomes sans beneficiaires, utilisateurs ni alertes',lecture_autonome)
         def persistence():
             body={'beneficiaryId':context['beneficiary'],'type':context['type'],'gravite':'ELEVEE'}
             before=api(8082,'/api/alerts','POST',body,key('persist-alert'),expected=201)

@@ -36,6 +36,8 @@
     </dependencyManagement>
 
     <dependencies>
+        <dependency><groupId>com.telecare</groupId><artifactId>contrat-event</artifactId><version>1.0.0-SNAPSHOT</version></dependency>
+
         <!-- Spring Boot Web for REST APIs -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

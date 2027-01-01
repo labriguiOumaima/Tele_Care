@@ -18,7 +18,7 @@ public class ResilientBeneficiaryClient {
     }
 
     @Retry(name = "beneficiaires-service")
-    @CircuitBreaker(name = "beneficiaires-service")
+    @CircuitBreaker(name = "beneficiaires-service" )
     public BeneficiaryDTO getBeneficiaryById(Long id) {
         return client.getBeneficiaryById(id);
     }

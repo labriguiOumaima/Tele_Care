@@ -8,6 +8,7 @@ public record AlertTriggeredEvent(
         Long beneficiaryId,
         String type,
         String gravite,
-        java.time.LocalDateTime dateDeclenchement
+        java.time.LocalDateTime dateDeclenchement,
+        java.util.UUID eventId
 ) {
 }

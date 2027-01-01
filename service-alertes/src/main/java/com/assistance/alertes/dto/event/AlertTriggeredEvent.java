@@ -3,6 +3,9 @@ package com.assistance.alertes.dto.event;
 import java.time.LocalDateTime;
 
 public class AlertTriggeredEvent {
+    private java.util.UUID eventId = java.util.UUID.randomUUID();
+    public java.util.UUID getEventId() { return eventId; }
+    public void setEventId(java.util.UUID eventId) { this.eventId = eventId; }
     private Long alertId;
     private Long beneficiaryId;
     private String type;
@@ -11,6 +14,16 @@ public class AlertTriggeredEvent {
     private LocalDateTime dateDeclenchement;
     @com.fasterxml.jackson.annotation.JsonFormat(shape = com.fasterxml.jackson.annotation.JsonFormat.Shape.STRING)
     private LocalDateTime timestamp;
+
+    private String statut;
+    private String protocoleEtapes;
+    private Integer protocoleNiveauPriorite;
+    public String getStatut(){return statut;}
+    public void setStatut(String statut){this.statut=statut;}
+    public String getProtocoleEtapes(){return protocoleEtapes;}
+    public void setProtocoleEtapes(String valeur){this.protocoleEtapes=valeur;}
+    public Integer getProtocoleNiveauPriorite(){return protocoleNiveauPriorite;}
+    public void setProtocoleNiveauPriorite(Integer valeur){this.protocoleNiveauPriorite=valeur;}
 
     public AlertTriggeredEvent() {
     }

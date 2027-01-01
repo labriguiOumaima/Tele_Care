@@ -6,3 +6,9 @@
 reports/
 __pycache__/
 *.zip
+
+.runtime/
+target/
+.idea/
+data/
+*.mv.db

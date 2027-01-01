@@ -184,6 +184,7 @@ public class AlertService {
         }
 
         Alert updated = alertRepository.save(alert);
+        alertEventPublisher.publishAlertUpdated(updated);
         return mapToResponse(updated);
     }
 

@@ -6,7 +6,10 @@ public record InterventionCreationDto(
         @NotNull(message = "alertId est obligatoire")
         Long alertId,
 
-        @NotNull(message = "assistantId est obligatoire")
+        @NotNull(message = "beneficiaryId est obligatoire")
+        Long beneficiaryId,
+
+        // Facultatif : sans valeur, service-utilisateurs choisit un assistant disponible
         Long assistantId
 ) {
 }

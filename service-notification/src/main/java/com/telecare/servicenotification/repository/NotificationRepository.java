@@ -9,5 +9,7 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
 
     boolean existsByEventId(String eventId);
 
+    boolean existsByInterventionIdAndType(Long interventionId, com.telecare.servicenotification.entite.TypeNotification type);
+
     List<Notification> findByAlertId(Long alertId);
 }

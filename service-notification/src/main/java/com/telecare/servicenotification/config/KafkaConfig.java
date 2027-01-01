@@ -1,5 +1,6 @@
 package com.telecare.servicenotification.config;
 
+import com.telecare.contratevent.commun.EnvelopeEvenement;
 import feign.FeignException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -13,16 +14,14 @@ public class KafkaConfig {
 
     private static final Logger log = LoggerFactory.getLogger(KafkaConfig.class);
 
+    /** 3 tentatives (1 + 2 reessais) espacees d'1 s, puis log ERROR et message suivant. */
     @Bean
     public DefaultErrorHandler kafkaErrorHandler() {
-        // 3 tentatives au total (1 + 2 reessais), 2 secondes entre chaque
         DefaultErrorHandler handler = new DefaultErrorHandler(
-                (record, ex) -> log.error(
-                        "Message abandonne apres echec du traitement (topic {}, cle {}) : {}",
-                        record.topic(), record.key(), record.value(), ex),
-                new FixedBackOff(2000L, 2L));
-
-        // Beneficiaire introuvable chez service-beneficiaires : reessayer ne changerait rien
+                (record, ex) -> log.error("Message abandonne : topic={} partition={} offset={} eventId={}",
+                        record.topic(), record.partition(), record.offset(),
+                        record.value() instanceof EnvelopeEvenement e ? e.eventId() : "inconnu", ex),
+                new FixedBackOff(1000L, 2L));
         handler.addNotRetryableExceptions(FeignException.NotFound.class);
         return handler;
     }

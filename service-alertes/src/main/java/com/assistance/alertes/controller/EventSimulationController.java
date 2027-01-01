@@ -1,7 +1,7 @@
 package com.assistance.alertes.controller;
 
 import com.assistance.alertes.dto.event.EmergencyResolvedEvent;
-import com.assistance.alertes.dto.event.InterventionAssignedEvent;
+import com.telecare.contratevent.intervention.InterventionConfirmeeEvent;
 import com.assistance.alertes.dto.response.AlertResponseDTO;
 import com.assistance.alertes.event.AlertEventConsumer;
 import org.springframework.http.ResponseEntity;
@@ -27,16 +27,12 @@ public class EventSimulationController {
     }
 
     /**
-     * Simule l'arrivée de l'événement Kafka intervention-assigned -> statut passe à PRISE_EN_CHARGE
+     * Simule l'arrivée de intervention.confirmee -> statut passe à PRISE_EN_CHARGE
      */
-    @PostMapping("/inject-intervention-assigned")
-    public ResponseEntity<AlertResponseDTO> injectInterventionAssigned(
-            @RequestBody InterventionAssignedEvent event) {
-        if (event.getTimestamp() == null) {
-            event.setTimestamp(LocalDateTime.now());
-        }
-        AlertResponseDTO updated = alertEventConsumer.onInterventionAssigned(event);
-        return ResponseEntity.ok(updated);
+    @PostMapping("/inject-intervention-confirmee")
+    public ResponseEntity<AlertResponseDTO> injectInterventionConfirmee(
+            @RequestBody InterventionConfirmeeEvent event) {
+        return ResponseEntity.ok(alertEventConsumer.onInterventionConfirmee(event));
     }
 
     /**
