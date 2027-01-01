@@ -1,5 +1,6 @@
 package com.telecare.servicenotification.service;
 
+import com.telecare.servicenotification.messaging.fiabilite.InboxService;
 import com.telecare.servicenotification.entite.Notification;
 import com.telecare.servicenotification.entite.TypeNotification;
 import com.telecare.servicenotification.event.EmergencyResolvedEvent;
@@ -20,6 +21,7 @@ public class NotificationService {
 
     private static final Logger log = LoggerFactory.getLogger(NotificationService.class);
 
+    private final InboxService inbox;
     private final NotificationRepository notificationRepository;
     private final ResilientRequests resilientRequests;
     private final org.springframework.mail.javamail.JavaMailSender mailSender;
@@ -27,10 +29,11 @@ public class NotificationService {
     private String from;
 
     public NotificationService(NotificationRepository notificationRepository,
-                               ResilientRequests resilientRequests, org.springframework.mail.javamail.JavaMailSender mailSender) {
+                               ResilientRequests resilientRequests, org.springframework.mail.javamail.JavaMailSender mailSender, InboxService inbox) {
         this.notificationRepository = notificationRepository;
         this.resilientRequests = resilientRequests;
         this.mailSender = mailSender;
+        this.inbox = inbox;
     }
 
     // --- Consultation ---
@@ -47,7 +50,9 @@ public class NotificationService {
     }
 
     // --- Evenement intervention.confirmee : l'e-mail est deja dans le message, aucun appel Feign ---
+    @org.springframework.transaction.annotation.Transactional
     public synchronized void notifierPriseEnCharge(InterventionConfirmeeEvent event) {
+        if (!inbox.marquerTraite(event.eventId())) return;
         var intervention = event.intervention();
         String eventId = event.eventId().toString();
         if (notificationRepository.existsByEventId(eventId)) {
@@ -82,7 +87,9 @@ public class NotificationService {
     }
 
     // --- Evenement emergency-resolved : l'urgence est cloturee ---
+    @org.springframework.transaction.annotation.Transactional
     public void notifierResolution(EmergencyResolvedEvent event) {
+        if (event.eventId() != null && !inbox.marquerTraite(java.util.UUID.fromString(event.eventId()))) return;
         String message = "L'alerte " + event.alertId() + " est resolue. Compte-rendu : "
                 + event.compteRendu();
         traiter(event.eventId(), TypeNotification.RESOLUTION,

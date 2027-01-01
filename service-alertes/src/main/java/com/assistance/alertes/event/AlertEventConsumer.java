@@ -1,5 +1,6 @@
 package com.assistance.alertes.event;
 
+import com.assistance.alertes.messaging.fiabilite.InboxService;
 import com.assistance.alertes.dto.event.EmergencyResolvedEvent;
 import com.telecare.contratevent.intervention.InterventionConfirmeeEvent;
 import com.assistance.alertes.dto.request.AlertStatusUpdateDTO;
@@ -17,10 +18,12 @@ public class AlertEventConsumer {
     private static final Logger log =
             LoggerFactory.getLogger(AlertEventConsumer.class);
 
+    private final InboxService inbox;
     private final AlertService alertService;
 
-    public AlertEventConsumer(AlertService alertService) {
+    public AlertEventConsumer(AlertService alertService, InboxService inbox) {
         this.alertService = alertService;
+        this.inbox = inbox;
     }
 
     @KafkaListener(
@@ -33,7 +36,9 @@ public class AlertEventConsumer {
                     "spring.json.trusted.packages=com.telecare.contratevent.*"
             }
     )
+    @org.springframework.transaction.annotation.Transactional
     public AlertResponseDTO onInterventionConfirmee(InterventionConfirmeeEvent event) {
+        if (!inbox.marquerTraite(event.eventId())) return alertService.getAlertById(event.intervention().alertId());
         Long alertId = event.intervention().alertId();
         log.info("[KAFKA RECU] intervention.confirmee : alertId={}, interventionId={}",
                 alertId, event.intervention().id());

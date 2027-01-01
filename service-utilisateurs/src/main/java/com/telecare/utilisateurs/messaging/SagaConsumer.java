@@ -38,7 +38,7 @@ public class SagaConsumer {
             "spring.json.trusted.packages=com.telecare.contratevent.*"
     })
     public void annulee(com.telecare.contratevent.intervention.InterventionAnnuleeEvent event) {
-        reservationService.liberer(event.intervention().id());
+        reservationService.liberer(event.eventId(), event.intervention().id());
     }
 
     // Fin normale d'une intervention : l'assistant redevient disponible
@@ -46,9 +46,12 @@ public class SagaConsumer {
             "value.deserializer=org.apache.kafka.common.serialization.StringDeserializer"
     })
     public void urgenceResolue(String message) throws com.fasterxml.jackson.core.JsonProcessingException {
-        var id = objectMapper.readTree(message).get("interventionId");
+        var json = objectMapper.readTree(message);
+        var id = json.get("interventionId");
         if (id != null && id.canConvertToLong()) {
-            reservationService.liberer(id.asLong());
+            var eventId = json.path("eventId").asText();
+            if (eventId.isBlank()) reservationService.liberer(id.asLong());
+            else reservationService.liberer(java.util.UUID.fromString(eventId), id.asLong());
         }
     }
 }

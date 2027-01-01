@@ -1,5 +1,6 @@
 package com.telecare.utilisateurs.service;
 
+import com.telecare.utilisateurs.messaging.fiabilite.InboxService;
 import com.telecare.contratevent.assistant.InterventionAssistantRefuseEvent;
 import com.telecare.contratevent.assistant.InterventionAssistantReserveEvent;
 import com.telecare.contratevent.beneficiaire.InterventionBeneficiaireValideEvent;
@@ -23,18 +24,21 @@ public class ReservationService {
 
     private static final Logger log = LoggerFactory.getLogger(ReservationService.class);
 
+    private final InboxService inbox;
     private final UtilisateurRepository utilisateurs;
     private final ReservationAssistantRepository reservations;
     private final SagaPublisher publisher;
 
     public ReservationService(UtilisateurRepository utilisateurs, ReservationAssistantRepository reservations,
-                              SagaPublisher publisher) {
+                              SagaPublisher publisher, InboxService inbox) {
         this.utilisateurs = utilisateurs;
         this.reservations = reservations;
         this.publisher = publisher;
+        this.inbox = inbox;
     }
 
     public void reserver(InterventionBeneficiaireValideEvent event) {
+        if (!inbox.marquerTraite(event.eventId())) return;
         InterventionPayload p = event.intervention();
         if (reservations.findByInterventionId(p.id()).isPresent()) {
             log.info("Rejeu : reservation deja presente pour l'intervention {}", p.id());
@@ -67,6 +71,11 @@ public class ReservationService {
     }
 
     /** Liberation idempotente : seule une reservation ACQUISE rend l'assistant disponible. */
+    public void liberer(java.util.UUID eventId, Long interventionId) {
+        if (!inbox.marquerTraite(eventId)) return;
+        liberer(interventionId);
+    }
+
     public void liberer(Long interventionId) {
         reservations.findByInterventionId(interventionId)
                 .filter(r -> r.getStatut() == StatutReservation.ACQUISE)

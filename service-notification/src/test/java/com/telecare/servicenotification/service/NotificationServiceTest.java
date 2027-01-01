@@ -26,7 +26,9 @@ class NotificationServiceTest {
     void setup() {
         repository = mock(NotificationRepository.class);
         mail = mock(JavaMailSender.class);
-        service = new NotificationService(repository, mock(ResilientRequests.class), mail);
+        var inbox = mock(com.telecare.servicenotification.messaging.fiabilite.InboxService.class);
+        when(inbox.marquerTraite(any())).thenReturn(true);
+        service = new NotificationService(repository, mock(ResilientRequests.class), mail, inbox);
         ReflectionTestUtils.setField(service, "from", "telecare@localhost.test");
     }
 

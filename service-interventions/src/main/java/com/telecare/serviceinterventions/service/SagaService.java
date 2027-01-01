@@ -1,5 +1,6 @@
 package com.telecare.serviceinterventions.service;
 
+import com.telecare.serviceinterventions.messaging.fiabilite.InboxService;
 import com.telecare.contratevent.assistant.InterventionAssistantRefuseEvent;
 import com.telecare.contratevent.assistant.InterventionAssistantReserveEvent;
 import com.telecare.contratevent.beneficiaire.InterventionBeneficiaireRefuseEvent;
@@ -24,15 +25,18 @@ public class SagaService {
 
     private static final Logger log = LoggerFactory.getLogger(SagaService.class);
 
+    private final InboxService inbox;
     private final InterventionRepository repository;
     private final SagaPublisher publisher;
 
-    public SagaService(InterventionRepository repository, SagaPublisher publisher) {
+    public SagaService(InterventionRepository repository, SagaPublisher publisher, InboxService inbox) {
         this.repository = repository;
         this.publisher = publisher;
+        this.inbox = inbox;
     }
 
     public void beneficiaireValide(InterventionBeneficiaireValideEvent e) {
+        if (!inbox.marquerTraite(e.eventId())) return;
         int lignes = repository.transitionner(e.intervention().id(), EN_ATTENTE_ASSISTANT,
                 List.of(EN_ATTENTE_BENEFICIAIRE));
         if (lignes == 0) {
@@ -41,6 +45,7 @@ public class SagaService {
     }
 
     public void beneficiaireRefuse(InterventionBeneficiaireRefuseEvent e) {
+        if (!inbox.marquerTraite(e.eventId())) return;
         Long id = e.intervention().id();
         if (repository.annuler(id, ANNULEE, List.of(EN_ATTENTE_BENEFICIAIRE)) == 0) {
             ignorer(id, "beneficiaire.refuse");
@@ -52,6 +57,7 @@ public class SagaService {
 
     // Peut arriver AVANT beneficiaire.valide (topics differents) : deux etats acceptes
     public void assistantReserve(InterventionAssistantReserveEvent e) {
+        if (!inbox.marquerTraite(e.eventId())) return;
         Long id = e.intervention().id();
         if (repository.affecter(id, e.intervention().assistantId(), AFFECTEE,
                 List.of(EN_ATTENTE_BENEFICIAIRE, EN_ATTENTE_ASSISTANT)) == 0) {
@@ -63,6 +69,7 @@ public class SagaService {
     }
 
     public void assistantRefuse(InterventionAssistantRefuseEvent e) {
+        if (!inbox.marquerTraite(e.eventId())) return;
         Long id = e.intervention().id();
         if (repository.annuler(id, ANNULEE, List.of(EN_ATTENTE_BENEFICIAIRE, EN_ATTENTE_ASSISTANT)) == 0) {
             ignorer(id, "assistant.refuse");
@@ -74,6 +81,7 @@ public class SagaService {
 
     // Aucune republication ici, sinon l'annulation s'auto-alimenterait
     public void annulee(InterventionAnnuleeEvent e) {
+        if (!inbox.marquerTraite(e.eventId())) return;
         Long id = e.intervention().id();
         if (repository.annuler(id, ANNULEE, List.of(EN_ATTENTE_ASSISTANT, AFFECTEE)) == 0) {
             ignorer(id, "annulee");
