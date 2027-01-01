@@ -49,7 +49,7 @@ public class AlertTriggeredConsumer {
         intervention.setBeneficiaryId(event.beneficiaryId());
 
         try {
-            interventionService.creerIntervention(intervention, "alert-" + event.alertId());
+            interventionService.creerDepuisAlerte(intervention, event.eventId());
             log.info("Intervention demandee pour l'alerte {}", event.alertId());
         } catch (InterventionExistanteException ex) {
             log.info("Alerte {} deja traitee, message ignore", event.alertId());

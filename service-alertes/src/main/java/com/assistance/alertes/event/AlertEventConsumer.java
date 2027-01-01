@@ -38,7 +38,7 @@ public class AlertEventConsumer {
     )
     @org.springframework.transaction.annotation.Transactional
     public AlertResponseDTO onInterventionConfirmee(InterventionConfirmeeEvent event) {
-        if (!inbox.marquerTraite(event.eventId())) return alertService.getAlertById(event.intervention().alertId());
+        if (!inbox.marquerTraite(event.eventId())) return null;
         Long alertId = event.intervention().alertId();
         log.info("[KAFKA RECU] intervention.confirmee : alertId={}, interventionId={}",
                 alertId, event.intervention().id());
@@ -61,8 +61,10 @@ public class AlertEventConsumer {
                     "spring.json.use.type.headers=false"
             }
     )
+    @org.springframework.transaction.annotation.Transactional
     public AlertResponseDTO onEmergencyResolved(
             EmergencyResolvedEvent event) {
+        if(event.getEventId()!=null && !inbox.marquerTraite(java.util.UUID.fromString(event.getEventId()))) return null;
 
         log.info(
                 "[KAFKA RECU] emergency-resolved : alertId={}, interventionId={}",

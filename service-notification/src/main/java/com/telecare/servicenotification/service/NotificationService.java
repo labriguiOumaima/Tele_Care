@@ -55,7 +55,7 @@ public class NotificationService {
         if (!inbox.marquerTraite(event.eventId())) return;
         var intervention = event.intervention();
         String eventId = event.eventId().toString();
-        if (notificationRepository.existsByEventId(eventId)) {
+        if (notificationRepository.existsByEventId(eventId) || notificationRepository.existsByInterventionIdAndType(intervention.id(), TypeNotification.PRISE_EN_CHARGE)) {
             log.info("Evenement {} deja traite, message ignore", eventId);
             return;
         }

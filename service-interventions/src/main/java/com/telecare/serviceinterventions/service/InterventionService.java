@@ -26,6 +26,7 @@ public class InterventionService {
 
     private final InterventionRepository interventionRepository;
     private final InterventionVueRepository vues;
+    private final com.telecare.serviceinterventions.messaging.fiabilite.InboxService inbox;
     private final ClotureEventPublisher clotureEventPublisher;
     private final SagaPublisher sagaPublisher;
     private final InterventionPayloadMapper payloadMapper;
@@ -33,18 +34,25 @@ public class InterventionService {
     public InterventionService(InterventionRepository interventionRepository,
                                ClotureEventPublisher clotureEventPublisher,
                                SagaPublisher sagaPublisher,
-                               InterventionPayloadMapper payloadMapper, InterventionVueRepository vues) {
+                               InterventionPayloadMapper payloadMapper, InterventionVueRepository vues, com.telecare.serviceinterventions.messaging.fiabilite.InboxService inbox) {
         this.interventionRepository = interventionRepository;
         this.clotureEventPublisher = clotureEventPublisher;
         this.sagaPublisher = sagaPublisher;
         this.payloadMapper = payloadMapper;
         this.vues = vues;
+        this.inbox = inbox;
     }
 
     // Lecture du modele d'ecriture reservee aux commandes metier.
     private Intervention getInterventionById(Long id) {
         return interventionRepository.findById(id).orElseThrow(() ->
                 new RessourceIntrouvableException("Intervention introuvable : " + id));
+    }
+
+    @Transactional
+    public Intervention creerDepuisAlerte(Intervention intervention, java.util.UUID eventId) {
+        if(eventId!=null && !inbox.marquerTraite(eventId)) return null;
+        return creerIntervention(intervention,"alert-"+intervention.getAlertId());
     }
 
     /** Enregistre et publie : aucun appel Feign, la confirmation arrive par evenements. */

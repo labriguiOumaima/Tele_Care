@@ -3,6 +3,9 @@ package com.assistance.alertes.dto.event;
 import java.time.LocalDateTime;
 
 public class EmergencyResolvedEvent {
+    private String eventId;
+    public String getEventId(){return eventId;}
+    public void setEventId(String eventId){this.eventId=eventId;}
     private Long alertId;
     private Long interventionId;
     private String compteRendu;
