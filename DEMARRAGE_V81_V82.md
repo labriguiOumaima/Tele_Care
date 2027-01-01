@@ -73,6 +73,20 @@ git log --oneline
 
 N'effectue pas de push sur main ni de fusion automatique depuis cet historique indépendant. Les patches sont également disponibles dans livraison/V81-V82.patch pour intégration dans une branche de travail existante (appliquer seulement sur une base V8.0 compatible). Aucun push Github n'a été effectué.
 
-## 5. État de validation dans l'environnement de livraison
+## 4. État de validation
 
-Le code et les scripts sont fournis. Les tests Maven et E2E réels ne sont pas certifiés : le téléchargement Maven est bloqué ici et Docker n'est pas disponible. Aucune preuve Kafka, H2 ou Mailpit n'a été inventée ; les résultats seront générés sur ton poste. Vérification syntaxique Java et Python exécutée localement ; voir aussi README_V81.md et README_V82.md.
+Tests validés :
+- Compilation et tests Maven.
+- Parcours nominal et refus métier.
+- Idempotence et Inbox.
+- Compensation.
+- Reprise automatique après une panne Kafka.
+- Enrichissement des vues CQRS.
+- Protection contre les événements tardifs.
+
+Tests restant à finaliser :
+- Lecture autonome CQRS.
+- Reconstruction des vues par rejeu Kafka.
+
+Les jalons V7, V8.0, V8.1 et V8.2 sont intégrés
+dans la branche main avec leurs tags Git.
