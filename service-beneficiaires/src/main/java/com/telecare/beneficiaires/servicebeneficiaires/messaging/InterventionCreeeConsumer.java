@@ -27,7 +27,7 @@ public class InterventionCreeeConsumer {
         this.publisher = publisher;
     }
 
-    @Transactional(readOnly = true)
+    @Transactional
     @KafkaListener(topics = Topics.CREEE, properties = {
             "value.deserializer=org.springframework.kafka.support.serializer.ErrorHandlingDeserializer",
             "spring.deserializer.value.delegate.class=org.springframework.kafka.support.serializer.JsonDeserializer",

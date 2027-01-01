@@ -3,6 +3,9 @@ package com.assistance.alertes.dto.event;
 import java.time.LocalDateTime;
 
 public class AlertTriggeredEvent {
+    private java.util.UUID eventId = java.util.UUID.randomUUID();
+    public java.util.UUID getEventId() { return eventId; }
+    public void setEventId(java.util.UUID eventId) { this.eventId = eventId; }
     private Long alertId;
     private Long beneficiaryId;
     private String type;

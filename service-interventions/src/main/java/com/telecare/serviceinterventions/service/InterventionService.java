@@ -182,7 +182,7 @@ public class InterventionService {
                 enregistree.getBeneficiaryId(),
                 enregistree.getCompteRendu(),
                 LocalDateTime.now());
-        apresCommit(() -> clotureEventPublisher.publierCloture(event));
+        clotureEventPublisher.publierCloture(event);
 
         return enregistree;
     }
@@ -214,17 +214,4 @@ public class InterventionService {
         interventionRepository.delete(intervention);
     }
 
-    // Execute l'action seulement si la transaction est validee (commit)
-    private void apresCommit(Runnable action) {
-        if (TransactionSynchronizationManager.isSynchronizationActive()) {
-            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-                @Override
-                public void afterCommit() {
-                    action.run();
-                }
-            });
-        } else {
-            action.run();
-        }
-    }
 }
