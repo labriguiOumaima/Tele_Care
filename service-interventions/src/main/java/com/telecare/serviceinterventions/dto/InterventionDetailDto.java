@@ -15,6 +15,12 @@ public record InterventionDetailDto(
         String alerteGravite,
         String alerteStatut,
         String protocoleEtapes,
-        Integer protocoleNiveauPriorite
+        Integer protocoleNiveauPriorite,
+        Long beneficiaryId,
+        String nomBeneficiaire,
+        String emailContact,
+        String nomAssistant,
+        String emailAssistant,
+        String motif
 ) {
 }

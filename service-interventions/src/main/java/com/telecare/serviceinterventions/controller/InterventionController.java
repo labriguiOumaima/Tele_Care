@@ -14,6 +14,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.net.URI;
+import com.telecare.serviceinterventions.lecture.InterventionQueryService;
 import java.util.List;
 
 @RestController
@@ -21,31 +22,32 @@ import java.util.List;
 public class InterventionController {
 
     private final InterventionService interventionService;
+    private final InterventionQueryService queries;
     private final InterventionMapper interventionMapper;
 
     public InterventionController(InterventionService interventionService,
-                                  InterventionMapper interventionMapper) {
+                                  InterventionMapper interventionMapper, InterventionQueryService queries) {
         this.interventionService = interventionService;
         this.interventionMapper = interventionMapper;
+        this.queries = queries;
     }
 
     // GET /interventions  ou  GET /interventions?statut=SUR_PLACE
     @GetMapping
     public ResponseEntity<List<InterventionDto>> getAllInterventions(
             @RequestParam(required = false) StatutIntervention statut) {
-        return ResponseEntity.ok(interventionService.getAllInterventions(statut)
-                .stream().map(interventionMapper::toDto).toList());
+        return ResponseEntity.ok(queries.lister(statut));
     }
 
     @GetMapping("/{id}")
     public ResponseEntity<InterventionDto> getInterventionById(@PathVariable Long id) {
-        return ResponseEntity.ok(interventionMapper.toDto(interventionService.getInterventionById(id)));
+        return ResponseEntity.ok(queries.lire(id));
     }
 
-    // Consultation enrichie : intervention + alerte + protocole (via OpenFeign)
+    // Consultation enrichie : intervention + alerte + protocole (vue locale CQRS)
     @GetMapping("/{id}/detail")
     public ResponseEntity<InterventionDetailDto> getInterventionDetail(@PathVariable Long id) {
-        return ResponseEntity.ok(interventionService.getInterventionDetail(id));
+        return ResponseEntity.ok(queries.detail(id));
     }
 
     // 202 : la demande est enregistree, pas encore confirmee (suivre avec GET /{id})

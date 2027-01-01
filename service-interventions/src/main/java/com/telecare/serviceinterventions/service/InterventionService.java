@@ -52,63 +52,10 @@ public class InterventionService {
         this.vues = vues;
     }
 
-    public List<Intervention> getAllInterventions(StatutIntervention statut) {
-        if (statut == null) {
-            return interventionRepository.findAll();
-        }
-        return interventionRepository.findByStatut(statut);
-    }
-
-    public Intervention getInterventionById(Long id) {
-        return interventionRepository.findById(id)
-                .orElseThrow(() -> new RessourceIntrouvableException("Intervention introuvable : " + id));
-    }
-
-    @RateLimiter(name = "consultation", fallbackMethod = "consultationLimitee")
-    @Transactional(readOnly = true)
-    public InterventionDetailDto getInterventionDetail(Long id) {
-        Intervention intervention = getInterventionById(id);
-        // Methode tolerante (cache ou objet vide) via ResilientRequests
-        AlerteDto alerte = resilientRequests.getAlerteByIdFb(intervention.getAlertId());
-
-        String typeAlerte = alerte != null ? alerte.type() : null;
-        String graviteAlerte = alerte != null ? alerte.gravite() : null;
-        String statutAlerte = alerte != null ? alerte.statut() : null;
-
-        // Methode tolerante pour le protocole : null si le service est indisponible
-        ProtocolDto protocole = typeAlerte != null
-                ? resilientRequests.getProtocolByTypeFb(typeAlerte)
-                : null;
-
-        return new InterventionDetailDto(
-                intervention.getId(),
-                intervention.getAlertId(),
-                intervention.getAssistantId(),
-                intervention.getHeureArrivee(),
-                intervention.getCompteRendu(),
-                intervention.getStatut(),
-                typeAlerte,
-                graviteAlerte,
-                statutAlerte,
-                protocole != null ? protocole.etapes() : null,
-                protocole != null ? protocole.niveauPriorite() : null);
-    }
-
-    // Repli du RateLimiter : donnees locales seulement, sans appel Feign
-    public InterventionDetailDto consultationLimitee(Long id, RequestNotPermitted cause) {
-        Intervention intervention = getInterventionById(id);
-        return new InterventionDetailDto(
-                intervention.getId(),
-                intervention.getAlertId(),
-                intervention.getAssistantId(),
-                intervention.getHeureArrivee(),
-                intervention.getCompteRendu(),
-                intervention.getStatut(),
-                null,   // typeAlerte
-                null,   // graviteAlerte
-                null,   // statutAlerte
-                null,   // etapes du protocole
-                null);  // niveauPriorite
+    // Lecture du modele d'ecriture reservee aux commandes metier.
+    private Intervention getInterventionById(Long id) {
+        return interventionRepository.findById(id).orElseThrow(() ->
+                new RessourceIntrouvableException("Intervention introuvable : " + id));
     }
 
     /** Enregistre et publie : aucun appel Feign, la confirmation arrive par evenements. */
