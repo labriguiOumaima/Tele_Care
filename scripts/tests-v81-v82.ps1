@@ -28,15 +28,15 @@ function Demander($alerte, $benef, $assistant, $cle) {
 }
 
 function NbMails($adresse, $attendu) {
-    foreach ($n in 1..15) {
-        $m = Invoke-RestMethod 'http://localhost:8025/api/v1/messages?limit=200'
-        $nb = @($m.messages | Where-Object { $_.To.Address -contains $adresse }).Count
+    foreach ($n in 1..120) {
+        $m = Invoke-WebRequest -UseBasicParsing 'http://localhost:8025/api/v1/messages'
+        $nb = [regex]::Matches($m.Content, '"Address"\s*:\s*"' + [regex]::Escape($adresse) + '"').Count
         if ($nb -ge $attendu) { break }
         Start-Sleep -Seconds 1
     }
     Start-Sleep -Seconds 2
-    $m = Invoke-RestMethod 'http://localhost:8025/api/v1/messages?limit=200'
-    $nb = @($m.messages | Where-Object { $_.To.Address -contains $adresse }).Count
+    $m = Invoke-WebRequest -UseBasicParsing 'http://localhost:8025/api/v1/messages'
+    $nb = [regex]::Matches($m.Content, '"Address"\s*:\s*"' + [regex]::Escape($adresse) + '"').Count
     if ($nb -ne $attendu) { throw "E-mails pour $adresse : attendu $attendu, obtenu $nb" }
     Write-Host "  OK : $nb e-mail(s) pour $adresse" -ForegroundColor Green
 }
@@ -121,3 +121,6 @@ if ($PerteKafka) {
 }
 Write-Host "Termine. Preuves : reports/preuves-v81-v82.log" -ForegroundColor Green
 Stop-Transcript | Out-Null
+
+
+
